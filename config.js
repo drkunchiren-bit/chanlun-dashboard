@@ -1,4 +1,4 @@
 window.APP_CONFIG = {
-  apiBase: "https://agent-amenities-freight-gray.trycloudflare.com",
+  apiBase: "https://requirements-nor-bargains-sweet.trycloudflare.com",
   token: ""
 };
