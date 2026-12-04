@@ -1,4 +1,4 @@
 window.APP_CONFIG = {
-  apiBase: "https://acknowledged-villas-breath-putting.trycloudflare.com",
+  apiBase: "https://agent-amenities-freight-gray.trycloudflare.com",
   token: ""
 };
