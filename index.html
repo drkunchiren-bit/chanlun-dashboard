@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四级别缠论交易系统</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loading" class="loading">
+  <div class="spinner"></div>
+  <p id="loadingText">正在扫描自选股…（首次约 20 秒）</p>
+</div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <div class="logo">缠</div>
+      <div>
+        <h1>四级别缠论交易系统</h1>
+        <p>周线定势 · 日线定舱 · 60分钟定启动 · 15分钟开枪</p>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="meta">
+      <span id="status" class="status"></span>
+      <span id="genTime">—</span>
+      <button id="btnWatchlist" class="btn">自选股</button>
+      <button id="btnUpdate" class="btn primary">数据更新</button>
+      <button id="btnNet" class="btn ghost" title="忽略当日缓存，重新联网抓取全部行情（较慢）">全量抓取</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="error" class="err hidden"></div>
+  <div id="fails" class="err warn hidden"></div>
+
+  <section class="panel">
+    <div class="g0">
+      <div class="g0-left">
+        <h2>G0 市场闸</h2>
+        <div id="g0Pill" style="margin-bottom:10px"></div>
+        <div class="note" id="g0Note">—</div>
+      </div>
+      <div class="g0-rows" id="g0Rows"></div>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>观察池</h2>
+      <span class="hint">按「G0 转好后的额度」排序 · 点击查看决策卡</span>
+    </div>
+    <div class="pool" id="pool"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>全部标的</h2>
+      <span class="hint" id="tblHint"></span>
+      <div class="filters" id="filters"></div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>代码 / 名称</th><th>现价</th><th>周线</th><th>日线</th>
+            <th>60分</th><th>15分</th><th>现额度</th><th>G0转好后</th><th>动作</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="foot">
+    <span>缠论方法论的机械推演，不构成投资建议。数据为前复权，分钟级已做除权校正。</span>
+    <span id="footMeta"></span>
+  </div>
+</div>
+
+<!-- 决策卡 -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h2 id="mName">—</h2>
+        <div class="sub" id="mSub">—</div>
+      </div>
+      <div class="right">
+        <span id="mAction" class="pill plain">—</span>
+        <button class="btn ghost" id="mClose">关闭</button>
+      </div>
+    </div>
+    <div class="quota-line" id="mQuota"></div>
+
+    <div class="charts">
+      <div class="chead">
+        <h3>四级别走势图</h3>
+        <div class="ctabs" id="ctabs"></div>
+      </div>
+      <div class="cwrap">
+        <div class="cload" id="cload"><span class="spinner sm"></span><span id="cloadTxt">正在生成图表…</span></div>
+        <img id="cimg" alt="走势图">
+      </div>
+      <div class="cnote">
+        蓝线＝笔　黄框＝笔中枢（标注 ZD–ZG）　▲买／▼卖：<b class="c1">红=一类</b>　<b class="c2">橙=二类</b>　<b class="c3">绿=三类</b>
+      </div>
+    </div>
+
+    <div class="gates" id="mGates"></div>
+    <details class="raw">
+      <summary>展开原始决策卡（纯文本）</summary>
+      <pre id="mRaw"></pre>
+    </details>
+  </div>
+</div>
+
+<!-- 管理自选股 -->
+<div id="wmodal" class="modal hidden">
+  <div class="modal-card narrow">
+    <div class="modal-head">
+      <div>
+        <h2>管理自选股</h2>
+        <div class="sub" id="wCount">—</div>
+      </div>
+      <div class="right">
+        <button class="btn ghost" id="wClose">关闭</button>
+      </div>
+    </div>
+    <div class="wadd">
+      <input id="wCode" class="inp" placeholder="代码：600392 / SH600392 / 1A0001" maxlength="16">
+      <input id="wName" class="inp" placeholder="名称（留空自动获取）" maxlength="24">
+      <button class="btn primary" id="wAdd">添加</button>
+    </div>
+    <div id="wMsg" class="wmsg hidden"></div>
+    <div class="wlist" id="wlist"></div>
+    <div class="wfoot">
+      <span class="hint">添加或删除后会自动重新计算；新股票的行情会自动抓取。</span>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+
+<div id="umodal" class="modal hidden">
+  <div class="modal-card narrow" style="width:min(440px,100%)">
+    <div class="modal-head">
+      <div>
+        <h2>需要访问密钥</h2>
+        <div class="sub">后端已开启保护，请输入启动时设置的 --token</div>
+      </div>
+    </div>
+    <div class="wadd" style="padding:18px 24px 6px">
+      <input id="uToken" class="inp" placeholder="访问密钥" maxlength="160" autocomplete="off">
+      <button class="btn primary" id="uOk">进入</button>
+    </div>
+    <div class="wfoot">
+      <span class="hint">密钥只保存在本机浏览器（localStorage），不会上传到任何服务器。</span>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
