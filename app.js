@@ -350,7 +350,7 @@ function renderChartTabs(){
   });
 }
 
-function selectChart(level){
+function selectChart(level, refresh){
   CUR_LEVEL = level;
   renderChartTabs();
   var img = $('cimg');
@@ -358,18 +358,20 @@ function selectChart(level){
   $('cloadTxt').textContent = '正在生成图表…';
   $('cload').classList.remove('hidden');
   var v = (DATA && DATA.generated_at) || '';
-  img.src = apiUrl('/api/chart/' + encodeURIComponent(CUR_CODE) + '/' + level +
-                  '.png?v=' + encodeURIComponent(v));
+  var qs = '.png?v=' + encodeURIComponent(v);
+  if (refresh) qs += '&force=1&r=' + Date.now();
+  img.src = apiUrl('/api/chart/' + encodeURIComponent(CUR_CODE) + '/' + level + qs);
 }
 
-function openDetail(code){
+function openDetail(code, keepView){
   var s = findStock(code);
   if (!s) return;
   CUR_CODE = code;
   $('mName').textContent = s.name;
   $('mSub').textContent = s.code + '　·　现价 ' + s.price.toFixed(2) +
     '　·　市场闸：' + DATA.market.label + '（G0）' +
-    '　·　' + s.g1.wlabel + ' / 日线' + s.g2.pos;
+    '　·　' + s.g1.wlabel + ' / 日线' + s.g2.pos +
+    (s.updated_at ? '　·　本股更新 ' + s.updated_at : '');
   $('mAction').className = 'pill ' + actionCls(s.action);
   $('mAction').textContent = s.action;
 
@@ -400,9 +402,9 @@ function openDetail(code){
   $('mRaw').textContent = s.card_text || '';
   document.querySelector('.raw').open = false;
 
-  CUR_LEVEL = 'wk';
+  if (!keepView) CUR_LEVEL = 'wk';
   renderChartTabs();
-  selectChart('wk');
+  selectChart(CUR_LEVEL, !!keepView);
 
   $('modal').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
@@ -531,6 +533,67 @@ function delStock(code, fromModal){
     .catch(function(e){ toast('删除失败：' + e.message, 'bad'); });
 }
 
+/* ------------------------------------------------------------ 单只更新 */
+var UPDATING = false;
+
+function recountSummary(d){
+  var s = d.stocks;
+  var m = { total: s.length, can_trade: 0, waiting: 0, no_trade: 0,
+            w_a: 0, w_b: 0, w_c: 0, w_d: 0 };
+  for (var i = 0; i < s.length; i++) {
+    var x = s[i];
+    if (x.quota > 0 && x.g4.state === 'OK') m.can_trade++;
+    if (x.g4.state === 'HALF') m.waiting++;
+    if (x.g1.w === 'W-A') m.w_a++;
+    else if (x.g1.w === 'W-B') m.w_b++;
+    else if (x.g1.w === 'W-C') m.w_c++;
+    else if (x.g1.w === 'W-D') m.w_d++;
+  }
+  m.no_trade = m.total - m.can_trade - m.waiting;
+  d.summary = m;
+}
+
+function updateStock(ev){
+  if (UPDATING || !CUR_CODE) return;
+  var forceNet = !!(ev && ev.shiftKey);
+  UPDATING = true;
+  var btn = $('mUpd');
+  var label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '更新中…';
+  setStatus('正在更新 ' + CUR_CODE + ' …', true);
+
+  // 默认用当日行情缓存重算：快、稳。勾住 Shift 再点 = 强制联网抓这一只
+  apiFetch('/api/stock/' + encodeURIComponent(CUR_CODE) + (forceNet ? '?net=1' : ''))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d.ok) throw new Error(d.error || '更新失败');
+      var s = d.stock;
+      var idx = -1;
+      for (var i = 0; i < DATA.stocks.length; i++) {
+        if (DATA.stocks[i].code === s.code) { idx = i; break; }
+      }
+      if (idx >= 0) DATA.stocks[idx] = s; else DATA.stocks.push(s);
+      recountSummary(DATA);
+      renderKpis(DATA);
+      renderPool(DATA);
+      renderTable();
+      openDetail(s.code, true);
+      toast('已更新 ' + s.name + ' · ' + (s.updated_at || '') +
+            (d.net ? '（联网）' : '（缓存）'), 'ok');
+    })
+    .catch(function(e){
+      var m = String(e.message || '').replace(/\s+/g, ' ').slice(0, 90);
+      toast('更新失败：' + m, 'bad');
+    })
+    .then(function(){
+      UPDATING = false;
+      btn.disabled = false;
+      btn.textContent = label;
+      setStatus('');
+    });
+}
+
 /* ------------------------------------------------------------ 绑定 */
 $('cimg').addEventListener('load', function(){
   $('cload').classList.add('hidden');
@@ -542,6 +605,7 @@ $('cimg').addEventListener('error', function(){
 });
 
 $('mClose').addEventListener('click', closeModal);
+$('mUpd').addEventListener('click', updateStock);
 $('modal').addEventListener('click', function(e){
   if (e.target === $('modal')) closeModal();
 });
