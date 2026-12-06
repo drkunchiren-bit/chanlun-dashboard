@@ -1,4 +1,4 @@
 window.APP_CONFIG = {
-  apiBase: "https://requirements-nor-bargains-sweet.trycloudflare.com",
+  apiBase: "https://possibilities-memorabilia-discrete-cet.trycloudflare.com",
   token: ""
 };
