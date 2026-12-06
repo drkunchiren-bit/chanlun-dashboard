@@ -18,6 +18,24 @@ var API_BASE = (CFG.apiBase || '').replace(/\/+$/, '');
 
 var TOKEN = CFG.token || localStorage.getItem('chanlun_token') || '';
 
+/* 每次启动都现查后端地址：backend.txt 带时间戳请求，绕开浏览器/CDN 缓存。
+   quick tunnel 换地址后，页面不会因为 config.js 被缓存而指向死地址。 */
+function discoverBackend(){
+  return new Promise(function(resolve){
+    var done = false;
+    var fin = function(){ if (!done) { done = true; resolve(); } };
+    setTimeout(fin, 3000);
+    fetch('backend.txt?_=' + Date.now(), { cache: 'no-store' })
+      .then(function(r){ return r.ok ? r.text() : ''; })
+      .then(function(t){
+        t = String(t || '').trim().split('\n')[0];
+        if (/^https?:\/\//.test(t)) API_BASE = t.replace(/\/+$/, '');
+        fin();
+      })
+      .catch(fin);
+  });
+}
+
 function apiUrl(path){
   var u = API_BASE + path;
   if (TOKEN) u += (u.indexOf('?') >= 0 ? '&' : '?') + 't=' + encodeURIComponent(TOKEN);
@@ -158,7 +176,9 @@ function load(opts){
       hideLoading();
       setBusy(false);
       setStatus('');
-      showError('加载失败：' + e.message + '（后端是否已启动？）');
+      showError('加载失败：' + String(e.message).split('\n')[0] +
+        '　后端地址：' + (API_BASE || '同源') +
+        '　—　可先强制刷新（Cmd+Shift+R），或在终端跑 bash web/online.sh 重开隧道。');
       if (silent) toast('更新失败：' + e.message, 'bad');
     });
 }
@@ -632,5 +652,7 @@ $('uToken').addEventListener('keydown', function(e){ if (e.key === 'Enter') subm
 
 window.addEventListener('hashchange', openFromHash);
 
-loadWatchlist();
-load({});
+discoverBackend().then(function(){
+  loadWatchlist();
+  load({});
+});
