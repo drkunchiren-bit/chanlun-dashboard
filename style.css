@@ -114,6 +114,12 @@ body{
 .btn:disabled{opacity:.5;cursor:default}
 .btn.primary{background:linear-gradient(135deg,#2f6fd0,#2ea86b);border:none;color:var(--ink);font-weight:700}
 .btn.ghost{background:transparent}
+.home-link{
+  border:1px solid var(--line);background:var(--panel2);color:var(--dim);
+  padding:8px 12px;border-radius:9px;font-size:12.5px;text-decoration:none;
+  transition:.15s;white-space:nowrap;
+}
+.home-link:hover{border-color:var(--line-strong);background:var(--btn-hover);color:var(--fg)}
 
 /* ---------------- loading */
 .loading{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;z-index:60;background:var(--bg)}
